@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>EchoClass - Teacher</title>
+</head>
+<body>
+
+  <h2>Live Doubts (Smart Queue)</h2>
+
+  <button id="startBtn">▶ Start Class Audio</button>
+  <p id="status">Waiting to start…</p>
+
+  <div id="current"></div>
+  <div id="controls" style="display:none;">
+    <button id="yesBtn">✅ Resolved</button>
+    <button id="noBtn">❌ Not Yet</button>
+  </div>
+
+  <ul id="doubtList"></ul>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, updateDoc } 
+      from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBPzgjaYu1gju67Ys3fYlXu7VQZxKaS-nQ",
+      authDomain: "echoclass-df00f.firebaseapp.com",
+      projectId: "echoclass-df00f",
+      storageBucket: "echoclass-df00f.firebasestorage.app",
+      messagingSenderId: "216159402848",
+      appId: "1:216159402848:web:5654632d8a57ef1430bc05"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const startBtn = document.getElementById("startBtn");
+    const status = document.getElementById("status");
+    const list = document.getElementById("doubtList");
+    const current = document.getElementById("current");
+    const controls = document.getElementById("controls");
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+
+    let audioUnlocked = false;
+    let activeDoubt = null;
+    let speaking = false;
+
+    function speak(text) {
+      const utter = new SpeechSynthesisUtterance(text);
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utter);
+    }
+
+    startBtn.onclick = () => {
+      audioUnlocked = true;
+      startBtn.disabled = true;
+      status.innerText = "Auto mode ON. Waiting for top doubt…";
+    };
+
+    onSnapshot(collection(db, "doubts"), (snap) => {
+      list.innerHTML = "";
+      if (!audioUnlocked || speaking || activeDoubt) return;
+
+      let unsolved = [];
+
+      snap.forEach(d => {
+        const data = d.data();
+        const li = document.createElement("li");
+        li.innerText = `${data.text} (👍 ${data.meToo || 0}) ${data.solved ? "✅" : ""}`;
+        list.appendChild(li);
+
+        if (!data.solved) {
+          unsolved.push({ id: d.id, ...data });
+        }
+      });
+
+      if (unsolved.length === 0) return;
+
+      unsolved.sort((a, b) => (b.meToo || 0) - (a.meToo || 0));
+      activeDoubt = unsolved[0];
+
+      speaking = true;
+      current.innerHTML = `<h3>🔊 Current Doubt:</h3><p>${activeDoubt.text}</p>`;
+      controls.style.display = "block";
+      status.innerText = "Speaking…";
+
+      speak(activeDoubt.text);
+      speaking = false;
+      status.innerText = "Teacher explaining…";
+    });
+
+    yesBtn.onclick = async () => {
+      await updateDoc(doc(db, "doubts", activeDoubt.id), {
+        solved: true
+      });
+      activeDoubt = null;
+      controls.style.display = "none";
+      current.innerHTML = "";
+      status.innerText = "Resolved. Moving to next doubt…";
+    };
+
+    noBtn.onclick = () => {
+      status.innerText = "Not resolved. Waiting…";
+      // keep same doubt active
+    };
+  </script>
+
+</body>
+</html>

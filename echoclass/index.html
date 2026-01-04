@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>EchoClass</title>
+  </head>
+  <body>
+    <h2>Ask Your Doubt</h2>
+
+    <input id="doubtInput" placeholder="Type your doubt here" />
+    <button onclick="submitDoubt()">Submit</button>
+
+    <h3>Live Doubts</h3>
+    <ul id="studentDoubts"></ul>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        serverTimestamp,
+        onSnapshot,
+        doc,
+        updateDoc,
+        increment,
+      } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBPzgjaYu1gju67Ys3fYlXu7VQZxKaS-nQ",
+        authDomain: "echoclass-df00f.firebaseapp.com",
+        projectId: "echoclass-df00f",
+        storageBucket: "echoclass-df00f.firebasestorage.app",
+        messagingSenderId: "216159402848",
+        appId: "1:216159402848:web:5654632d8a57ef1430bc05",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      // Submit doubt
+      window.submitDoubt = async function () {
+        const text = document.getElementById("doubtInput").value;
+        if (!text) return alert("Please enter a doubt");
+
+        await addDoc(collection(db, "doubts"), {
+          text,
+          meToo: 0,
+          solved: false,
+          createdAt: serverTimestamp(),
+        });
+
+        document.getElementById("doubtInput").value = "";
+      };
+
+      // Show doubts + Me Too
+      const list = document.getElementById("studentDoubts");
+      onSnapshot(collection(db, "doubts"), (snap) => {
+        list.innerHTML = "";
+        snap.forEach((d) => {
+          const li = document.createElement("li");
+          li.innerHTML = `
+          ${d.data().text}
+          <button data-id="${d.id}">👍 Me Too (${d.data().meToo || 0})</button>
+        `;
+          li.querySelector("button").onclick = async () => {
+            await updateDoc(doc(db, "doubts", d.id), {
+              meToo: increment(1),
+            });
+          };
+          list.appendChild(li);
+        });
+      });
+    </script>
+  </body>
+</html>
